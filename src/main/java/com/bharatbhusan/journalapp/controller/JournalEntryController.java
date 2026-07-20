@@ -1,15 +1,15 @@
 package com.bharatbhusan.journalapp.controller;
 
 import com.bharatbhusan.journalapp.entity.JournalEntry;
+import com.bharatbhusan.journalapp.entity.User;
 import com.bharatbhusan.journalapp.service.JournalService;
+import com.bharatbhusan.journalapp.service.UserService;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.http.HttpResponse;
-import java.time.LocalDateTime;
 import java.util.*;
 
 @RestController
@@ -19,13 +19,15 @@ public class JournalEntryController {
 
     @Autowired
     private JournalService journalService;
+    @Autowired
+    private UserService userService;
 
+    @GetMapping("/{userName}")
+    public ResponseEntity<JournalEntry> getAllJournalEntriesOfUser(@PathVariable String userName){
+        User user = userService.findByUserName(userName);
+        if(user != null){
 
-    @GetMapping
-    public ResponseEntity<JournalEntry> getAll(){
-        List<JournalEntry> all = journalService.getAll();
-        if(all!=null && !all.isEmpty()){
-            return new ResponseEntity(all,HttpStatus.OK);
+            return new ResponseEntity(user.getJournalEntries(),HttpStatus.OK);
         }
         return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
@@ -47,20 +49,21 @@ public class JournalEntryController {
     }
 
     //Creating the Journal Entry
-    @PostMapping
-    public ResponseEntity<JournalEntry> createJournal(@RequestBody JournalEntry myEntry){
+    @PostMapping("/{userName}")
+    public ResponseEntity<JournalEntry> createJournal(@RequestBody JournalEntry myEntry,@PathVariable String userName){
         try{
-            myEntry.setDate(LocalDateTime.now());
-            journalService.saveEntry(myEntry);
+
+            journalService.saveEntry(myEntry,userName);
+
             return new ResponseEntity<>(HttpStatus.CREATED);
         } catch (Exception e) {
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
     }
 
-    @PutMapping("/update/{myid}")
-    public ResponseEntity<JournalEntry> updateJournal(@PathVariable ObjectId myid, @RequestBody JournalEntry myEntry){
-        JournalEntry old = journalService.findById(myid).orElse(null);
+    @PutMapping("/update/{userName}/{myId}")
+    public ResponseEntity<JournalEntry> updateJournal(@PathVariable String userName, @PathVariable ObjectId myId, @RequestBody JournalEntry myEntry){
+        JournalEntry old = journalService.findById(myId).orElse(null);
 //        JournalEntry old = byId.get();
         if(old != null){
             old.setTitle(myEntry.getTitle()!=null && !myEntry.getTitle().equals("") ? myEntry.getTitle() : old.getTitle());
@@ -74,14 +77,12 @@ public class JournalEntryController {
 
     }
 
-    @DeleteMapping("/delete/{myid}")
-    public ResponseEntity<?> deleteJournal(@PathVariable ObjectId myid){
-            Optional<JournalEntry> byId = journalService.getById(myid);
-            if(byId.isPresent()){
-                journalService.deleteById(myid);
-                return new ResponseEntity<>(HttpStatus.OK);
-            }
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    @DeleteMapping("/{userName}/{myId}")
+    public boolean  deleteJournal(@PathVariable String userName , @PathVariable ObjectId myId){
+        journalService.deleteById(userName,myId);
+        return true;
+
+
     }
 
 }
